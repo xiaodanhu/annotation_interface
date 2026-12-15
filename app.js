@@ -1,14 +1,6 @@
 /*
- * BBAL annotation interface.
- *
- * Works in two modes, detected at start-up:
- *   server  - served by annotation_tool/server.py; annotations are saved on the server
- *   static  - plain static hosting (e.g. GitHub Pages); annotations are kept in the
- *             browser (localStorage) and handed in with Export
- *
- * One task = one candidate segment proposed by the model, with its candidate
- * actions (rows). The annotator keeps the action(s) that are present, adjusts
- * their boundaries, and finishes with accept / edit / reject.
+ * BBAL annotation interface. Served by annotation_tool/server.py (annotations are saved on the server)
+ * or as static files (annotations are kept in the browser and handed in with Export).
  */
 (() => {
   'use strict';
@@ -511,9 +503,7 @@
     const t = task();
     seek(v.currentTime + (seconds !== undefined ? seconds : n / (t ? t.fps : 30)));
   }
-  // Keeps the loop, the playhead and the clock in step with the video. Runs on
-  // every animation frame and on the video's own events, so it stays correct
-  // when the browser throttles animation frames.
+  // Keeps the loop, the playhead and the clock in step with the video.
   function refresh() {
     const v = $('main-video');
     if (!S.project || !task()) return;
