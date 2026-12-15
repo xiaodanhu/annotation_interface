@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BBAL Annotation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- A / B / C : navigation, saving, video loading -->
+<header id="topbar">
+  <div class="brand">BBAL <span>Annotation</span></div>
+
+  <label class="field" id="project-field" hidden>
+    <span>Project</span>
+    <select id="project-select"></select>
+  </label>
+
+  <div class="field nav" title="Video ID and search (A)">
+    <span>Video</span>
+    <button id="prev-btn" class="icon" title="Previous video (P)" aria-label="Previous video">&#8249;</button>
+    <select id="task-select"></select>
+    <button id="next-btn" class="icon" title="Next video (N)" aria-label="Next video">&#8250;</button>
+    <input id="task-search" type="search" placeholder="Search id / video" autocomplete="off">
+    <select id="task-filter" title="Which videos to list">
+      <option value="all">All</option>
+      <option value="todo">To do</option>
+      <option value="done">Done</option>
+      <option value="mine">Assigned to me</option>
+    </select>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="progress" title="Videos you have annotated">
+    <div class="bar"><div id="progress-fill"></div></div>
+    <span id="progress-text">0 / 0</span>
+  </div>
+
+  <label class="field">
+    <span>Annotator</span>
+    <input id="annotator" type="text" placeholder="your name" maxlength="40" autocomplete="off" spellcheck="false">
+  </label>
+
+  <div class="menu" title="Save / export annotations (B)">
+    <button id="export-btn">Export &#9662;</button>
+    <div class="menu-list" id="export-menu" hidden>
+      <button data-export="json">Verified annotations (.json)</button>
+      <button data-export="csv">Segments (.csv)</button>
+      <button data-export="decisions">Decisions sheet (.csv)</button>
+      <div class="sep" data-server-only></div>
+      <button data-export="json" data-all="1" data-server-only>All annotators (.json)</button>
+      <button data-export="csv" data-all="1" data-server-only>All annotators &ndash; segments (.csv)</button>
+      <button data-export="decisions" data-all="1" data-server-only>All annotators &ndash; decisions (.csv)</button>
+      <div class="sep"></div>
+      <button id="import-btn">Import a .json export&hellip;</button>
+    </div>
+  </div>
+  <button id="load-video-btn" title="Load the clip from your computer if it does not play (C)">Load video</button>
+  <button id="help-btn" class="icon" title="Instructions and keyboard shortcuts (?)" aria-label="Help">?</button>
+  <input id="import-file" type="file" accept="application/json,.json" hidden>
+  <input id="video-file" type="file" accept="video/*" hidden>
+</header>
+
+<main id="app" hidden>
+  <section id="stage">
+    <!-- D : candidate video -->
+    <div id="candidate">
+      <div class="panel-title">
+        <span class="tag red">Candidate video</span>
+        <span id="task-title"></span>
+        <span id="task-state" class="state"></span>
+      </div>
+      <div class="video-box">
+        <video id="main-video" playsinline muted preload="auto"></video>
+        <div id="video-msg" hidden></div>
+      </div>
+      <div class="controls">
+        <button id="play-btn" class="icon" title="Play / pause (Space)" aria-label="Play or pause">&#9654;</button>
+        <button id="back-btn" class="icon" title="Back one frame (&larr;)" aria-label="Back one frame">&#9664;&#10072;</button>
+        <button id="fwd-btn" class="icon" title="Forward one frame (&rarr;)" aria-label="Forward one frame">&#10072;&#9654;</button>
+        <span id="time-label">0:00.00 / 0:00.00</span>
+        <div class="spacer"></div>
+        <label>Speed
+          <select id="speed-select">
+            <option value="0.25">0.25&times;</option>
+            <option value="0.5">0.5&times;</option>
+            <option value="1" selected>1&times;</option>
+            <option value="2">2&times;</option>
+          </select>
+        </label>
+        <label>Loop
+          <select id="loop-select" title="What the player repeats (L)">
+            <option value="clip">whole clip</option>
+            <option value="segment">selected segment</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- E : reference clips of the candidate actions -->
+    <div id="exemplars-panel">
+      <div class="panel-title">
+        <span class="tag">Reference clips of the candidate actions</span>
+        <span class="hint">click the one that matches</span>
+      </div>
+      <div id="exemplars"></div>
+    </div>
+  </section>
+
+  <!-- H / F / G / J : timeline, candidate actions, boundaries, add action -->
+  <section id="timeline-panel">
+    <div id="timeline-body">
+      <div class="tl-row tl-head">
+        <div class="tl-label">Candidate actions <span class="hint">predicted by the model</span></div>
+        <div class="tl-track" id="ruler"></div>
+      </div>
+      <div id="rows"></div>
+      <div id="playhead-layer"><div id="playhead"></div></div>
+    </div>
+    <div class="tl-row tl-add">
+      <div class="tl-label">
+        <div id="add-action">
+          <input id="add-input" type="search" placeholder="+ Add an action that is not in the list" autocomplete="off">
+          <div id="add-results" hidden></div>
+        </div>
+      </div>
+      <div class="tl-track note" id="segment-readout"></div>
+    </div>
+  </section>
+
+  <!-- decision -->
+  <section id="decision">
+    <button id="accept-btn" class="primary good" title="The predicted action and its boundaries are correct (A)">&#10003; Accept prediction <kbd>A</kbd></button>
+    <button id="save-btn" class="primary" title="Save the action and boundaries selected above (Enter)">Save edit <kbd>Enter</kbd></button>
+    <button id="reject-btn" class="primary bad" title="No valid action in this clip (R)">&#10007; Reject &ndash; no action <kbd>R</kbd></button>
+    <label class="check" title="Tick if you are sure about this annotation (C)"><input id="confident" type="checkbox"> Confident <kbd>C</kbd></label>
+    <label class="check" title="Untick for slow-motion replays (V)"><input id="normal-speed" type="checkbox" checked> Normal speed <kbd>V</kbd></label>
+    <input id="notes" type="text" placeholder="Notes (optional)" maxlength="500">
+    <button id="reset-btn" title="Back to the model prediction">Reset</button>
+    <button id="clear-btn" title="Delete your saved annotation of this video">Clear</button>
+    <span id="status" role="status"></span>
+  </section>
+</main>
+
+<div id="empty" hidden></div>
+
+<!-- instructions -->
+<div id="help" class="modal" hidden>
+  <div class="modal-box">
+    <button class="icon close" id="help-close" aria-label="Close">&times;</button>
+    <h2>How to annotate</h2>
+    <p>Each video shows one <b>candidate segment</b> proposed by the model (red box) together with
+       reference clips of the actions the model considers possible. Your job is to verify it.</p>
+    <ol>
+      <li>Type your name in <b>Annotator</b> (top right). Your work is saved under that name.</li>
+      <li>Watch the candidate video and compare it with the reference clips.</li>
+      <li>Pick the <b>one action that matches</b>: click its reference clip or its row. If none of the
+          listed actions matches, use <b>+ Add an action that is not in the list</b>.</li>
+      <li><b>Adjust the boundaries</b> of that action on the timeline: drag the two handles of the orange
+          segment (or press <kbd>[</kbd> and <kbd>]</kbd> at the current frame) so that it starts on the
+          first frame of the action and ends on its last frame.</li>
+      <li>Finish the video with one of
+        <ul>
+          <li><b>Accept prediction</b> &ndash; the predicted action and its boundaries are already correct;</li>
+          <li><b>Save edit</b> &ndash; you changed the action and/or the boundaries;</li>
+          <li><b>Reject</b> &ndash; the clip contains no valid action.</li>
+        </ul>
+      </li>
+      <li>Tick <b>Confident</b> when you are sure. Untick <b>Normal speed</b> for slow-motion replays.</li>
+    </ol>
+    <p>If the clip contains more than one action, hold <kbd>Ctrl</kbd> (or <kbd>&#8984;</kbd>) and click
+       a second row, or add another action, and set the boundaries of each.</p>
+    <p class="hint">The clip is longer than the candidate segment and plays in a loop; the timeline shows the whole clip.</p>
+    <h3>Keyboard</h3>
+    <table class="keys">
+      <tr><td><kbd>Space</kbd></td><td>play / pause</td><td><kbd>A</kbd></td><td>accept prediction</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>one frame back / forward (<kbd>Shift</kbd>: half a second)</td><td><kbd>Enter</kbd></td><td>save edit</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set start / end at the current frame</td><td><kbd>R</kbd></td><td>reject</td></tr>
+      <tr><td><kbd>1</kbd>&hellip;<kbd>9</kbd> <kbd>0</kbd></td><td>choose candidate action 1&hellip;10</td><td><kbd>C</kbd> / <kbd>V</kbd></td><td>confident / normal speed</td></tr>
+      <tr><td><kbd>L</kbd></td><td>loop the clip / the selected segment</td><td><kbd>N</kbd> / <kbd>P</kbd></td><td>next / previous video</td></tr>
+    </table>
+    <p class="hint" id="help-mode"></p>
+  </div>
+</div>
+
+<!-- access code -->
+<div id="login" class="modal" hidden>
+  <form class="modal-box small" id="login-form">
+    <h2>Access code</h2>
+    <p>This annotation project is protected. Enter the access code you were given.</p>
+    <input id="login-code" type="password" autocomplete="off" required>
+    <p class="error" id="login-error"></p>
+    <button class="primary" type="submit">Continue</button>
+  </form>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
